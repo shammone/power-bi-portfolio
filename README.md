@@ -1,4 +1,4 @@
-# Power BI Portfolio
+# Shammah's Data Analytics Portfolio
 
 Hi, I'm Shammah O. Ogbodo-Benson — a Data Analyst trained through the **Women Techsters Bootcamp 5.1**, with a background in AI/Automation. This repository showcases my Power BI dashboard projects, combining data modeling, DAX, and visual storytelling to turn raw datasets into actionable business insights.
 
