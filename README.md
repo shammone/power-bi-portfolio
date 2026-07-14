@@ -36,6 +36,12 @@ A 3-page Power BI dashboard analyzing a 200,000-row chocolate sales dataset, fea
   - [`docs/Chocolate_Sales_Implementation_Guide.docx`](docs/Chocolate_Sales_Implementation_Guide.docx) — write-up of approach and DAX logic
   - [`docs/chocolate_sales_dashboard_preview.html`](docs/chocolate_sales_dashboard_preview.html) — interactive HTML preview (open locally in a browser to explore without Power BI)
 
+**Screenshots:**
+
+| Executive Sales Performance | Product & Market Analysis | Salesperson Operations |
+|---|---|---|
+| ![Executive Sales Performance](screenshots/chocolate_sales_page1_executive_performance.png) | ![Product & Market Analysis](screenshots/chocolate_sales_page2_product_market_analysis.png) | ![Salesperson Operations](screenshots/chocolate_sales_page3_salesperson_operations.png) |
+
 ---
 
 ## Railway Station Revenue Analysis
@@ -56,13 +62,22 @@ _Write-up and screenshots coming soon._
 
 **Status:** ✅ Available
 
-A descriptive Power BI dashboard analyzing financial access and exclusion patterns for women across the ECOWAS region, built for the FEMME Foundation.
+A "Validatory Analysis of Digital Identity Access" dashboard for the FEMME Foundation, examining language and gender barriers to digital identity access across 12 ECOWAS countries.
 
-- **Pages:** 5 (Table of Content, Access Evaluation, Exclusion Overview, AI Assisted Insights, Summary and Recommendations)
-- **Highlights:** Financial access/exclusion breakdowns and AI-assisted insights summarized into actionable recommendations
+- **Pages:** 5 (Table of Content, Exclusion Overview, Access Evaluation, AI Assisted Insights, Summary and Recommendations)
+- **Highlights:** Risk scoring by country, indigenous-language portal support gaps, female-vs-male literacy/access analysis, AI Key Influencers and Decomposition Tree for exclusion drivers, and an auto-updating Smart Narrative summary
+- **Key findings:** Average exclusion risk score of 56.8/100; effective access often below 15% in countries like Senegal and Cabo Verde; none of 15 government identity portals reviewed offered indigenous-language support; literacy gaps between men and women exceed 20 points in five countries
 - **Files:** [`dashboards/FEMME_Foundation_ECOWAS_Dashboard.pbix`](dashboards/FEMME_Foundation_ECOWAS_Dashboard.pbix)
 
-_Screenshots and detailed write-up coming soon._
+**Screenshots:**
+
+| Table of Contents | Exclusion Overview | Access Evaluation |
+|---|---|---|
+| ![Table of Contents](screenshots/femme_ecowas_page1_table_of_contents.png) | ![Exclusion Overview](screenshots/femme_ecowas_page2_exclusion_overview.png) | ![Access Evaluation](screenshots/femme_ecowas_page3_access_evaluation.png) |
+
+| AI Assisted Insights | Summary and Recommendations |
+|---|---|
+| ![AI Assisted Insights](screenshots/femme_ecowas_page4_ai_assisted_insights.png) | ![Summary and Recommendations](screenshots/femme_ecowas_page5_summary_recommendations.png) |
 
 ---
 
