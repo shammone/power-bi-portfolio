@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cacao Ledger — Chocolate Sales Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --teal-deep: #005F73;
+    --teal-mid: #0A9396;
+    --sage: #94D2BD;
+    --slate-dark: #0A2F35;
+    --amber: #E9C46A;
+    --red-low: #F4CCCC;
+    --bg: #F4F6F6;
+    --white: #ffffff;
+    --grey-text: #4a5568;
+    --grey-light: #e2e8f0;
+    --grey-border: #cbd5e0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: #e8ecef;
+    min-height: 100vh;
+  }
+
+  /* ── TAB NAV ── */
+  .tab-nav {
+    display: flex;
+    gap: 0;
+    background: var(--slate-dark);
+    padding: 0 24px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  .tab-btn {
+    padding: 14px 22px;
+    border: none;
+    background: transparent;
+    color: rgba(255,255,255,0.6);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    transition: all 0.2s;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .tab-btn:hover { color: rgba(255,255,255,0.9); }
+  .tab-btn.active {
+    color: var(--sage);
+    border-bottom-color: var(--sage);
+  }
+  .tab-label {
+    font-size: 11px;
+    color: rgba(255,255,255,0.35);
+    padding: 14px 0 14px 16px;
+    align-self: center;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* ── PAGE CONTAINER ── */
+  .page { display: none; background: var(--bg); min-height: calc(100vh - 48px); }
+  .page.active { display: block; }
+
+  /* ── HEADER BANNER ── */
+  .banner {
+    background: var(--teal-deep);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .banner h1 {
+    color: var(--white);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  /* ── CANVAS WRAPPER ── */
+  .canvas { padding: 24px 28px 36px; }
+
+  /* ── KPI CARDS ── */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .kpi-card {
+    background: var(--white);
+    border-radius: 4px;
+    padding: 20px 22px 18px;
+    border: 1px solid var(--grey-border);
+    border-left: 4px solid var(--teal-deep);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .kpi-value {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--slate-dark);
+    line-height: 1.1;
+    margin-bottom: 6px;
+  }
+  .kpi-label {
+    font-size: 12px;
+    color: var(--grey-text);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  /* ── CHART GRID ── */
+  .chart-row {
+    display: grid;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .chart-row-2 { grid-template-columns: 1fr 1.4fr; }
+  .chart-row-2b { grid-template-columns: 1fr 1.8fr; }
+  .chart-row-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .chart-full { grid-column: 1 / -1; }
+
+  .panel {
+    background: var(--white);
+    border-radius: 4px;
+    border: 1px solid var(--grey-border);
+    padding: 18px 20px 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .panel-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--slate-dark);
+    margin-bottom: 3px;
+  }
+  .panel-sub {
+    font-size: 11px;
+    color: var(--grey-text);
+    margin-bottom: 14px;
+    opacity: 0.8;
+  }
+  canvas { max-height: 280px; }
+
+  /* ── DATA TABLE ── */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .data-table th {
+    background: var(--teal-deep);
+    color: var(--white);
+    padding: 9px 10px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .data-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--grey-light);
+    color: var(--slate-dark);
+  }
+  .data-table tr:nth-child(even) td { background: #f8fafc; }
+  .data-table tr:hover td { background: #eef7f7; }
+  .data-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .data-table tfoot td {
+    background: var(--slate-dark);
+    color: var(--white);
+    font-weight: 700;
+    padding: 9px 10px;
+  }
+  .data-table tfoot td.num { text-align: right; }
+
+  /* ── MATRIX TABLE ── */
+  .matrix-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  .matrix-table th {
+    background: var(--teal-deep);
+    color: var(--white);
+    padding: 7px 8px;
+    text-align: center;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+  }
+  .matrix-table th.row-header { text-align: left; }
+  .matrix-table td {
+    padding: 6px 8px;
+    border: 1px solid var(--grey-light);
+    text-align: center;
+    font-size: 11px;
+    color: var(--slate-dark);
+  }
+  .matrix-table td.row-header {
+    text-align: left;
+    font-weight: 500;
+    background: #f8fafc;
+    white-space: nowrap;
+  }
+  .matrix-table tfoot td {
+    background: var(--teal-deep);
+    color: var(--white);
+    font-weight: 700;
+    padding: 7px 8px;
+    text-align: center;
+    font-size: 11px;
+  }
+  .matrix-table tfoot td.row-header { text-align: left; }
+
+  /* conditional formatting cells */
+  .cf-high { background: #94D2BD !important; color: #0A2F35; font-weight: 600; }
+  .cf-mid-high { background: #b8dfd3 !important; }
+  .cf-mid { background: #e8f5f0 !important; }
+  .cf-mid-low { background: #f9e8e8 !important; }
+  .cf-low { background: #F4CCCC !important; color: #7a1a1a; font-weight: 600; }
+
+  /* ── SCATTER PLOT AREA ── */
+  .scatter-wrap { position: relative; height: 280px; }
+
+  /* ── SLICER PANEL ── */
+  .page-layout { display: grid; gap: 16px; }
+  .page-layout-sidebar { grid-template-columns: 160px 1fr; }
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .slicer {
+    background: var(--white);
+    border: 1px solid var(--grey-border);
+    border-radius: 4px;
+    padding: 14px 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .slicer-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--teal-deep);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin-bottom: 10px;
+  }
+  .slicer-option {
+    display: block;
+    padding: 5px 8px;
+    border-radius: 3px;
+    font-size: 12px;
+    color: var(--slate-dark);
+    cursor: pointer;
+    margin-bottom: 2px;
+    border: 1px solid transparent;
+    transition: all 0.15s;
+  }
+  .slicer-option:hover { background: #eef7f7; border-color: var(--sage); }
+  .slicer-option.active { background: var(--teal-deep); color: white; }
+
+  /* date slicer */
+  .date-slicer {
+    background: var(--white);
+    border: 1px solid var(--grey-border);
+    border-radius: 4px;
+    padding: 10px 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--slate-dark);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .date-slicer input {
+    border: 1px solid var(--grey-border);
+    border-radius: 3px;
+    padding: 4px 8px;
+    font-size: 12px;
+    color: var(--slate-dark);
+    background: var(--bg);
+  }
+  .date-label { font-size: 11px; font-weight: 600; color: var(--teal-deep); text-transform: uppercase; letter-spacing: 0.06em; margin-right: 4px; }
+
+  /* ── FOOTER ── */
+  .dash-footer {
+    text-align: center;
+    padding: 18px;
+    font-size: 11px;
+    color: #94a3b8;
+    letter-spacing: 0.04em;
+    border-top: 1px solid var(--grey-light);
+    margin-top: 8px;
+  }
+
+  /* ── REFERENCE LINE ── */
+  .ref-line-label {
+    position: absolute;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--teal-deep);
+    background: white;
+    border: 1px solid var(--teal-deep);
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+
+  /* ── PAGE 3 LAYOUT ── */
+  .p3-top { display: grid; grid-template-columns: 1fr 2fr; gap: 16px; margin-bottom: 16px; }
+  .p3-bottom { margin-bottom: 16px; }
+
+  /* ── BANNER ROW with date slicer ── */
+  .banner-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 28px;
+    background: var(--teal-deep);
+  }
+  .banner-row h1 { color: white; font-size: 20px; font-weight: 700; }
+
+  @media (max-width: 900px) {
+    .kpi-row { grid-template-columns: repeat(2,1fr); }
+    .chart-row-2, .chart-row-2b, .p3-top { grid-template-columns: 1fr; }
+    .page-layout-sidebar { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ TAB NAVIGATION ══ -->
+<nav class="tab-nav">
+  <span class="tab-label">Cacao Ledger</span>
+  <button class="tab-btn active" onclick="showPage('p1',this)">📊 Executive Sales Performance</button>
+  <button class="tab-btn" onclick="showPage('p2',this)">🍫 Product &amp; Market Analysis</button>
+  <button class="tab-btn" onclick="showPage('p3',this)">👤 Salesperson Operations</button>
+</nav>
+
+
+<!-- ══════════════════════════════════════════
+     PAGE 1 — EXECUTIVE SALES PERFORMANCE
+══════════════════════════════════════════ -->
+<div id="p1" class="page active">
+  <div class="banner"><h1>Executive Sales Performance</h1></div>
+  <div class="canvas">
+
+    <!-- KPI CARDS -->
+    <div class="kpi-row">
+      <div class="kpi-card">
+        <div class="kpi-value">$102.57M</div>
+        <div class="kpi-label">Total Revenue</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-value">27,916,821</div>
+        <div class="kpi-label">Total Boxes Shipped</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-value">81.43%</div>
+        <div class="kpi-label">Gross Profit Margin</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-value">$19.05M</div>
+        <div class="kpi-label">Total Marketing Spend</div>
+      </div>
+    </div>
+
+    <!-- ROW 2: Country Bar + Monthly Trend -->
+    <div class="chart-row chart-row-2" style="margin-bottom:16px;">
+      <div class="panel">
+        <div class="panel-title">Total Revenue by Country</div>
+        <div class="panel-sub">Sorted descending by revenue</div>
+        <canvas id="countryChart"></canvas>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Total Revenue &amp; Marketing Spend by Month</div>
+        <div class="panel-sub">Mint columns = Revenue · Teal line = Marketing Spend</div>
+        <canvas id="monthlyChart"></canvas>
+      </div>
+    </div>
+
+    <!-- ROW 3: Donut + Orders Table -->
+    <div class="chart-row chart-row-2b">
+      <div class="panel">
+        <div class="panel-title">Revenue by Channel</div>
+        <div class="panel-sub">Category + % of total</div>
+        <canvas id="channelChart"></canvas>
+      </div>
+      <div class="panel">
+        <div class="panel-title">High-Value Detailed Orders</div>
+        <div class="panel-sub">Sorted by Total Revenue descending</div>
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Order ID</th><th>Order Date</th><th>Product</th>
+                <th>Channel</th><th class="num">Boxes</th><th class="num">Revenue</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>ORD-000002</td><td>2022-03-02</td><td>Mixed Assortment Box</td><td>Wholesale</td><td class="num">190</td><td class="num">$523.46</td></tr>
+              <tr><td>ORD-000005</td><td>2022-04-23</td><td>70% Dark Bar</td><td>Wholesale</td><td class="num">124</td><td class="num">$331.07</td></tr>
+              <tr><td>ORD-000009</td><td>2022-02-24</td><td>70% Dark Bar</td><td>Wholesale</td><td class="num">63</td><td class="num">$588.53</td></tr>
+              <tr><td>ORD-000013</td><td>2023-05-05</td><td>Pralines Gift Box</td><td>Wholesale</td><td class="num">349</td><td class="num">$989.80</td></tr>
+              <tr><td>ORD-000015</td><td>2022-09-22</td><td>70% Dark Bar</td><td>Wholesale</td><td class="num">151</td><td class="num">$360.38</td></tr>
+              <tr><td>ORD-000021</td><td>2023-08-07</td><td>70% Dark Bar</td><td>Wholesale</td><td class="num">56</td><td class="num">$584.86</td></tr>
+              <tr><td>ORD-000024</td><td>2022-12-11</td><td>Truffle Gift Box</td><td>Wholesale</td><td class="num">390</td><td class="num">$1,216.08</td></tr>
+            </tbody>
+            <tfoot>
+              <tr><td colspan="4">Total</td><td class="num">27,916,821</td><td class="num">$102,572,394.94</td></tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <div class="dash-footer">Chocolate_Sales.csv · 200,000 orders · Jan 2022 – Dec 2023 · Page 1 of 3</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     PAGE 2 — PRODUCT & MARKET ANALYSIS
+══════════════════════════════════════════ -->
+<div id="p2" class="page">
+  <div class="banner"><h1>Product &amp; Market Analysis</h1></div>
+  <div class="canvas">
+    <div class="page-layout page-layout-sidebar">
+
+      <!-- SIDEBAR SLICERS -->
+      <div class="sidebar">
+        <div class="slicer">
+          <div class="slicer-title">Country</div>
+          <span class="slicer-option active">All</span>
+          <span class="slicer-option">Australia</span>
+          <span class="slicer-option">Brazil</span>
+          <span class="slicer-option">Germany</span>
+          <span class="slicer-option">India</span>
+          <span class="slicer-option">Japan</span>
+        </div>
+        <div class="slicer">
+          <div class="slicer-title">Channel</div>
+          <span class="slicer-option active">All</span>
+          <span class="slicer-option">Retail</span>
+          <span class="slicer-option">Wholesale</span>
+          <span class="slicer-option">Online</span>
+        </div>
+      </div>
+
+      <!-- MAIN CONTENT -->
+      <div>
+        <!-- Visual 1: Product Revenue vs Volume -->
+        <div class="panel" style="margin-bottom:16px;">
+          <div class="panel-title">Product Revenue vs. Volume</div>
+          <div class="panel-sub">Deep Teal = Total Revenue · Sage = Total Boxes Shipped · Sorted by Revenue</div>
+          <canvas id="productChart" style="max-height:240px;"></canvas>
+        </div>
+
+        <!-- Visual 2: Margin & Discount Matrix -->
+        <div class="panel" style="margin-bottom:16px;">
+          <div class="panel-title">Product Margin &amp; Discount Matrix</div>
+          <div class="panel-sub">Gross Profit Margin with conditional formatting (red = low · teal = high) · Average Discount Applied</div>
+          <div style="overflow-x:auto;">
+            <table class="matrix-table">
+              <thead>
+                <tr>
+                  <th class="row-header">Product</th>
+                  <th colspan="2">Online</th>
+                  <th colspan="2">Retail</th>
+                  <th colspan="2">Wholesale</th>
+                </tr>
+                <tr>
+                  <th class="row-header"></th>
+                  <th>GP Margin</th><th>Avg Disc.</th>
+                  <th>GP Margin</th><th>Avg Disc.</th>
+                  <th>GP Margin</th><th>Avg Disc.</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td class="row-header">70% Dark Bar</td><td class="cf-mid">74.23%</td><td>13.0%</td><td class="cf-mid">74.12%</td><td>13.1%</td><td class="cf-mid">74.55%</td><td>13.2%</td></tr>
+                <tr><td class="row-header">85% Dark Bar</td><td class="cf-mid-low">71.50%</td><td>13.4%</td><td class="cf-mid-low">71.77%</td><td>13.5%</td><td class="cf-mid-low">71.40%</td><td>13.3%</td></tr>
+                <tr><td class="row-header">Almond Crunch Bar</td><td class="cf-mid-high">83.42%</td><td>12.8%</td><td class="cf-mid-high">83.28%</td><td>12.9%</td><td class="cf-mid-high">83.60%</td><td>12.7%</td></tr>
+                <tr><td class="row-header">Choco Coins Bag</td><td class="cf-high">86.00%</td><td>12.7%</td><td class="cf-high">85.68%</td><td>12.8%</td><td class="cf-high">86.30%</td><td>12.6%</td></tr>
+                <tr><td class="row-header">Hazelnut Milk Bar</td><td class="cf-mid">75.60%</td><td>12.8%</td><td class="cf-mid">73.73%</td><td>12.9%</td><td class="cf-mid">75.90%</td><td>12.7%</td></tr>
+                <tr><td class="row-header">Milk Classic Bar</td><td class="cf-mid-low">73.20%</td><td>13.2%</td><td class="cf-mid-low">72.85%</td><td>13.3%</td><td class="cf-mid-low">73.50%</td><td>13.1%</td></tr>
+                <tr><td class="row-header">Mint Dark Bar</td><td class="cf-low">69.10%</td><td>13.1%</td><td class="cf-low">68.25%</td><td>13.0%</td><td class="cf-low">69.40%</td><td>12.9%</td></tr>
+                <tr><td class="row-header">Mixed Assortment Box</td><td class="cf-high">88.50%</td><td>13.2%</td><td class="cf-high">88.21%</td><td>13.3%</td><td class="cf-high">88.80%</td><td>13.1%</td></tr>
+                <tr><td class="row-header">Pralines Gift Box</td><td class="cf-mid-high">77.00%</td><td>12.9%</td><td class="cf-mid-high">76.33%</td><td>13.0%</td><td class="cf-mid-high">77.40%</td><td>12.8%</td></tr>
+                <tr><td class="row-header">Salted Caramel Bar</td><td class="cf-mid-high">78.00%</td><td>12.6%</td><td class="cf-mid-high">78.13%</td><td>12.7%</td><td class="cf-mid-high">78.30%</td><td>12.5%</td></tr>
+                <tr><td class="row-header">Truffle Gift Box</td><td class="cf-mid-high">82.40%</td><td>13.1%</td><td class="cf-mid-high">82.46%</td><td>13.2%</td><td class="cf-mid-high">82.70%</td><td>13.0%</td></tr>
+                <tr><td class="row-header">White Choco Bar</td><td class="cf-mid">76.20%</td><td>12.6%</td><td class="cf-mid">76.10%</td><td>12.7%</td><td class="cf-mid">76.50%</td><td>12.5%</td></tr>
+              </tbody>
+              <tfoot>
+                <tr><td class="row-header">Total</td><td>79.65%</td><td>13.0%</td><td>79.39%</td><td>13.1%</td><td>79.85%</td><td>12.9%</td></tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- Visual 3: Scatter Plot -->
+        <div class="panel">
+          <div class="panel-title">Strategic Price vs. Marketing Volume Scatter</div>
+          <div class="panel-sub">X = Avg Box Price · Y = Total Marketing Spend · Size = Boxes Shipped · Dashed line = $62 avg price</div>
+          <div class="scatter-wrap">
+            <canvas id="scatterChart"></canvas>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+  <div class="dash-footer">Chocolate_Sales.csv · 200,000 orders · Jan 2022 – Dec 2023 · Page 2 of 3</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     PAGE 3 — SALESPERSON OPERATIONS
+══════════════════════════════════════════ -->
+<div id="p3" class="page">
+  <div class="banner-row">
+    <h1>Salesperson Operations Analysis</h1>
+    <div class="date-slicer">
+      <span class="date-label">Date Range</span>
+      <input type="date" value="2022-01-01">
+      <span style="color:#94D2BD;font-weight:700;">→</span>
+      <input type="date" value="2023-12-31">
+    </div>
+  </div>
+  <div class="canvas">
+
+    <!-- TOP: Leaderboard + Territorial Matrix -->
+    <div class="p3-top">
+
+      <!-- Visual 1: Leaderboard -->
+      <div class="panel">
+        <div class="panel-title">Leaderboard — Revenue &amp; Unit Rankings</div>
+        <div class="panel-sub">Teal = Revenue · Sage = Boxes Shipped</div>
+        <canvas id="leaderChart" style="max-height:380px;"></canvas>
+      </div>
+
+      <!-- Visual 2: Territorial Matrix -->
+      <div class="panel">
+        <div class="panel-title">Salesperson Territorial Matrix</div>
+        <div class="panel-sub">Revenue by country · Row &amp; column subtotals enabled</div>
+        <div style="overflow-x:auto;">
+          <table class="matrix-table">
+            <thead>
+              <tr>
+                <th class="row-header">Salesperson</th>
+                <th>Australia</th><th>Brazil</th><th>Germany</th><th>India</th><th>Japan</th>
+                <th style="background:#0A2F35;">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="row-header">Arjun Mehta</td><td>$14.27M</td><td>$12.46M</td><td>$3.87M</td><td>$2.20M</td><td>$1.91M</td><td style="font-weight:700;background:#eef7f7;">$34.70M</td></tr>
+              <tr><td class="row-header">Priya Sharma</td><td>$6.30M</td><td>$5.33M</td><td>$1.63M</td><td>$0.95M</td><td>$0.83M</td><td style="font-weight:700;background:#eef7f7;">$15.03M</td></tr>
+              <tr><td class="row-header">Emily Clarke</td><td>$3.77M</td><td>$3.21M</td><td>$1.03M</td><td>$0.60M</td><td>$0.52M</td><td style="font-weight:700;background:#eef7f7;">$9.13M</td></tr>
+              <tr><td class="row-header">Lucas Walker</td><td>$2.63M</td><td>$2.27M</td><td>$0.74M</td><td>$0.41M</td><td>$0.33M</td><td style="font-weight:700;background:#eef7f7;">$6.37M</td></tr>
+              <tr><td class="row-header">Rohan Patel</td><td>$2.05M</td><td>$1.78M</td><td>$0.54M</td><td>$0.32M</td><td>$0.25M</td><td style="font-weight:700;background:#eef7f7;">$4.94M</td></tr>
+              <tr><td class="row-header">Others (20)</td><td>$13.41M</td><td>$11.58M</td><td>$3.59M</td><td>$2.01M</td><td>$1.83M</td><td style="font-weight:700;background:#eef7f7;">$32.42M</td></tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td class="row-header">Total</td>
+                <td>$42.43M</td><td>$36.63M</td><td>$11.36M</td><td>$6.49M</td><td>$5.66M</td>
+                <td>$102.57M</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Visual 3: Efficiency & Discount Impact -->
+    <div class="p3-bottom panel">
+      <div class="panel-title">Efficiency &amp; Discount Impact Analysis</div>
+      <div class="panel-sub">Teal columns = Gross Profit Margin · Amber line = Average Discount Applied (secondary axis)</div>
+      <canvas id="efficiencyChart" style="max-height:260px;"></canvas>
+    </div>
+
+  </div>
+  <div class="dash-footer">Chocolate_Sales.csv · 200,000 orders · Jan 2022 – Dec 2023 · Page 3 of 3</div>
+</div>
+
+
+<script>
+// ── HELPERS ──
+const TEAL = '#005F73';
+const SAGE = '#94D2BD';
+const AMBER = '#E9C46A';
+const SLATE = '#0A2F35';
+const MID_TEAL = '#0A9396';
+const GRID_COLOR = 'rgba(0,95,115,0.08)';
+
+function moneyM(v) { return '$' + (v/1e6).toFixed(2) + 'M'; }
+function moneyK(v) { return '$' + (v/1e3).toFixed(0) + 'K'; }
+
+// ─────────────────────────────
+// PAGE 1 CHARTS
+// ─────────────────────────────
+
+// Country Bar Chart (horizontal)
+new Chart(document.getElementById('countryChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Australia','Brazil','Germany','India','Japan'],
+    datasets: [{
+      data: [42433723, 36628716, 11358009, 6490214, 5661733],
+      backgroundColor: TEAL,
+      borderRadius: 2
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: c => moneyM(c.raw) } }
+    },
+    scales: {
+      x: {
+        ticks: { color: '#64748b', callback: v => moneyM(v) },
+        grid: { color: GRID_COLOR }
+      },
+      y: { ticks: { color: SLATE }, grid: { display: false } }
+    }
+  }
+});
+
+// Monthly Trend (Line + Stacked Column)
+new Chart(document.getElementById('monthlyChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+    datasets: [
+      {
+        type: 'bar',
+        label: 'Total Revenue',
+        data: [9630644, 8067406, 7969326, 7694056, 7912576, 7280793, 7574845, 8052180, 8074448, 8746491, 9741899, 11075586],
+        backgroundColor: SAGE,
+        borderRadius: 2,
+        yAxisID: 'y'
+      },
+      {
+        type: 'line',
+        label: 'Total Marketing Spend',
+        data: [1606749, 1474012, 1617535, 1537562, 1598578, 1530936, 1601874, 1620147, 1560532, 1612539, 1557334, 1597036],
+        borderColor: TEAL,
+        backgroundColor: 'transparent',
+        tension: 0.35,
+        borderWidth: 2.5,
+        pointRadius: 3,
+        pointBackgroundColor: TEAL,
+        yAxisID: 'y2'
+      }
+    ]
+  },
+  options: {
+    plugins: {
+      legend: { labels: { color: SLATE, font: { size: 11 } } },
+      tooltip: { callbacks: { label: c => c.dataset.label + ': ' + moneyM(c.raw) } }
+    },
+    scales: {
+      y: {
+        ticks: { color: '#64748b', callback: v => moneyM(v) },
+        grid: { color: GRID_COLOR }
+      },
+      y2: {
+        position: 'right',
+        ticks: { color: '#64748b', callback: v => moneyM(v) },
+        grid: { display: false }
+      },
+      x: { ticks: { color: SLATE }, grid: { display: false } }
+    }
+  }
+});
+
+// Channel Donut
+new Chart(document.getElementById('channelChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Retail 52.44%', 'Wholesale 36.54%', 'Online 11.01%'],
+    datasets: [{
+      data: [53793511, 37481461, 11297422],
+      backgroundColor: [TEAL, SAGE, MID_TEAL],
+      borderColor: '#F4F6F6',
+      borderWidth: 3
+    }]
+  },
+  options: {
+    plugins: {
+      legend: { position: 'bottom', labels: { color: SLATE, font: { size: 11 }, padding: 16 } },
+      tooltip: { callbacks: { label: c => c.label + ': ' + moneyM(c.raw) } }
+    },
+    cutout: '62%'
+  }
+});
+
+
+// ─────────────────────────────
+// PAGE 2 CHARTS
+// ─────────────────────────────
+
+// Product Revenue vs Volume (clustered column)
+new Chart(document.getElementById('productChart'), {
+  type: 'bar',
+  data: {
+    labels: ['70% Dark','Mixed Asst.','Truffle Box','Milk Classic','Almond Crunch','Pralines','Choco Coins','Mint Dark','White Choco','85% Dark','Salted Caramel','Hazelnut Milk'],
+    datasets: [
+      {
+        label: 'Total Revenue',
+        data: [26362710,19535348,19410522,6249523,5793936,5763680,4781446,3513016,3225808,2968454,2802314,2165638],
+        backgroundColor: TEAL,
+        borderRadius: 2
+      },
+      {
+        label: 'Total Boxes Shipped',
+        data: [7180000,5330000,5270000,1700000,1580000,1580000,1310000,960000,880000,810000,765000,595000],
+        backgroundColor: SAGE,
+        borderRadius: 2
+      }
+    ]
+  },
+  options: {
+    plugins: {
+      legend: { labels: { color: SLATE, font: { size: 11 } } },
+      tooltip: { callbacks: { label: c => c.dataset.label + ': ' + (c.datasetIndex === 0 ? moneyM(c.raw) : c.raw.toLocaleString()) } }
+    },
+    scales: {
+      x: { ticks: { color: SLATE, font: { size: 10 } }, grid: { display: false } },
+      y: { ticks: { color: '#64748b', callback: v => v >= 1e6 ? moneyM(v) : v.toLocaleString() }, grid: { color: GRID_COLOR } }
+    }
+  }
+});
+
+// Scatter Chart
+new Chart(document.getElementById('scatterChart'), {
+  type: 'bubble',
+  data: {
+    datasets: [{
+      label: 'Products',
+      data: [
+        { x: 8.2,  y: 6870000, r: 28, label: '70% Dark Bar' },
+        { x: 9.1,  y: 3120000, r: 21, label: 'Truffle Gift Box' },
+        { x: 9.5,  y: 2190000, r: 19, label: 'Mixed Assortment Box' },
+        { x: 7.8,  y: 1980000, r: 15, label: 'Pralines Gift Box' },
+        { x: 8.9,  y: 1650000, r: 13, label: 'Milk Classic Bar' },
+        { x: 9.3,  y: 1420000, r: 12, label: 'Almond Crunch Bar' },
+        { x: 9.0,  y: 1180000, r: 10, label: 'Choco Coins Bag' },
+        { x: 8.6,  y: 980000,  r: 9,  label: 'Mint Dark Bar' },
+        { x: 9.7,  y: 850000,  r: 8,  label: 'White Choco Bar' },
+        { x: 10.1, y: 780000,  r: 8,  label: '85% Dark Bar' },
+        { x: 9.2,  y: 710000,  r: 7,  label: 'Salted Caramel Bar' },
+        { x: 8.7,  y: 590000,  r: 6,  label: 'Hazelnut Milk Bar' }
+      ],
+      backgroundColor: 'rgba(148,210,189,0.75)',
+      borderColor: TEAL,
+      borderWidth: 1.5
+    }]
+  },
+  options: {
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: ctx => {
+            const d = ctx.raw;
+            return `${d.label} · Avg Price: $${d.x} · Mktg: ${moneyM(d.y)}`;
+          }
+        }
+      }
+    },
+    scales: {
+      x: {
+        title: { display: true, text: 'Average Box Price ($)', color: SLATE, font: { size: 11 } },
+        ticks: { color: '#64748b', callback: v => '$' + v },
+        grid: { color: GRID_COLOR }
+      },
+      y: {
+        title: { display: true, text: 'Total Marketing Spend', color: SLATE, font: { size: 11 } },
+        ticks: { color: '#64748b', callback: v => moneyM(v) },
+        grid: { color: GRID_COLOR }
+      }
+    }
+  },
+  plugins: [{
+    id: 'bubbleLabels',
+    afterDatasetsDraw(chart) {
+      const ctx = chart.ctx;
+      chart.data.datasets[0].data.forEach((d, i) => {
+        const meta = chart.getDatasetMeta(0).data[i];
+        ctx.save();
+        ctx.font = '9px Segoe UI';
+        ctx.fillStyle = SLATE;
+        ctx.textAlign = 'center';
+        ctx.fillText(d.label, meta.x, meta.y + meta.options.radius + 12);
+        ctx.restore();
+      });
+    }
+  }, {
+    id: 'refLine',
+    afterDraw(chart) {
+      const ctx = chart.ctx;
+      const xScale = chart.scales.x;
+      const yScale = chart.scales.y;
+      const xPixel = xScale.getPixelForValue(9.5);
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = TEAL;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(xPixel, yScale.top);
+      ctx.lineTo(xPixel, yScale.bottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = TEAL;
+      ctx.font = 'bold 10px Segoe UI';
+      ctx.textAlign = 'center';
+      ctx.fillText('Avg $9.5', xPixel, yScale.top - 6);
+      ctx.restore();
+    }
+  }]
+});
+
+
+// ─────────────────────────────
+// PAGE 3 CHARTS
+// ─────────────────────────────
+
+// Leaderboard (horizontal bar)
+new Chart(document.getElementById('leaderChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Arjun Mehta','Priya Sharma','Emily Clarke','Lucas Walker','Rohan Patel','Yuki Sato','Isabella Rossi','Henry Foster','Laura Hoff.','Felix Becker','Carlos Mend.','Rafael Oliv.'],
+    datasets: [
+      {
+        label: 'Total Revenue',
+        data: [34701218, 15025183, 9126199, 6373331, 4940177, 4350000, 4100000, 3850000, 3600000, 3350000, 3100000, 2900000],
+        backgroundColor: TEAL,
+        borderRadius: 2
+      },
+      {
+        label: 'Total Boxes Shipped',
+        data: [9400000, 4100000, 2500000, 1750000, 1350000, 1190000, 1120000, 1050000, 980000, 910000, 850000, 790000],
+        backgroundColor: SAGE,
+        borderRadius: 2
+      }
+    ]
+  },
+  options: {
+    indexAxis: 'y',
+    plugins: {
+      legend: { labels: { color: SLATE, font: { size: 11 } } },
+      tooltip: { callbacks: { label: c => c.dataset.label + ': ' + (c.datasetIndex === 0 ? moneyM(c.raw) : c.raw.toLocaleString()) } }
+    },
+    scales: {
+      x: { ticks: { color: '#64748b', callback: v => moneyM(v) }, grid: { color: GRID_COLOR } },
+      y: { ticks: { color: SLATE, font: { size: 11 } }, grid: { display: false } }
+    }
+  }
+});
+
+// Efficiency & Discount Combo
+new Chart(document.getElementById('efficiencyChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Haruto T.','Isabella R.','Henry F.','Laura H.','Carlos M.','Lukas S.','Yuki S.','Felix B.','Rafael O.','Sora W.','Arjun M.','Emily C.','Sophie D.','Priya S.','Gabriel S.','Daniel W.','Rohan P.'],
+    datasets: [
+      {
+        type: 'bar',
+        label: 'Gross Profit Margin',
+        data: [82.08,81.73,81.63,81.62,81.62,81.55,81.55,81.55,81.42,81.40,81.40,81.39,81.39,81.37,81.36,81.24,81.16],
+        backgroundColor: TEAL,
+        borderRadius: 2,
+        yAxisID: 'y'
+      },
+      {
+        type: 'line',
+        label: 'Avg Discount Applied',
+        data: [13.2,13.1,13.0,13.0,13.3,12.9,13.1,13.0,12.8,13.3,13.1,13.1,13.3,13.1,13.0,12.9,13.0],
+        borderColor: AMBER,
+        backgroundColor: 'transparent',
+        tension: 0.35,
+        borderWidth: 2.5,
+        pointRadius: 3,
+        pointBackgroundColor: AMBER,
+        yAxisID: 'y2'
+      }
+    ]
+  },
+  options: {
+    plugins: {
+      legend: { labels: { color: SLATE, font: { size: 11 } } },
+      tooltip: { callbacks: { label: c => c.dataset.label + ': ' + c.raw + (c.datasetIndex === 0 ? '%' : '%') } }
+    },
+    scales: {
+      y: {
+        min: 75, max: 85,
+        ticks: { color: '#64748b', callback: v => v + '%' },
+        grid: { color: GRID_COLOR },
+        title: { display: true, text: 'Gross Profit Margin', color: SLATE, font: { size: 11 } }
+      },
+      y2: {
+        position: 'right',
+        min: 12, max: 14,
+        ticks: { color: '#64748b', callback: v => v + '%' },
+        grid: { display: false },
+        title: { display: true, text: 'Avg Discount Applied', color: SLATE, font: { size: 11 } }
+      },
+      x: { ticks: { color: SLATE, font: { size: 10 } }, grid: { display: false } }
+    }
+  }
+});
+
+
+// ─────────────────────────────
+// TAB SWITCHING
+// ─────────────────────────────
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// Slicer visual interaction (cosmetic only — HTML demo)
+document.querySelectorAll('.slicer-option').forEach(opt => {
+  opt.addEventListener('click', function() {
+    const slicer = this.closest('.slicer');
+    slicer.querySelectorAll('.slicer-option').forEach(o => o.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+</script>
+</body>
+</html>
